@@ -126,12 +126,13 @@ class ProcessOrchestrator implements PdfEngineInterface
      */
     private function injectPageStyle(string $html, array $options): string
     {
+        /** @var array{float, float} $dims */
         $dims = isset($options['dimensions']) && is_array($options['dimensions'])
             ? $options['dimensions']
             : [8.27, 11.69];
 
-        $width  = (float) ($dims[0] ?? 8.27);
-        $height = (float) ($dims[1] ?? 11.69);
+        $width  = (float) $dims[0];
+        $height = (float) $dims[1];
 
         if (! empty($options['landscape'])) {
             [$width, $height] = [$height, $width];
@@ -140,11 +141,12 @@ class ProcessOrchestrator implements PdfEngineInterface
         $css = '@page{size:' . $this->inches($width) . ' ' . $this->inches($height);
 
         if (isset($options['margins']) && is_array($options['margins'])) {
+            /** @var array{top: float, right: float, bottom: float, left: float} $m */
             $m    = $options['margins'];
-            $css .= ';margin:' . $this->inches((float) ($m['top'] ?? 0))
-                . ' ' . $this->inches((float) ($m['right'] ?? 0))
-                . ' ' . $this->inches((float) ($m['bottom'] ?? 0))
-                . ' ' . $this->inches((float) ($m['left'] ?? 0));
+            $css .= ';margin:' . $this->inches((float) $m['top'])
+                . ' ' . $this->inches((float) $m['right'])
+                . ' ' . $this->inches((float) $m['bottom'])
+                . ' ' . $this->inches((float) $m['left']);
         }
 
         $style = '<style>' . $css . ';}</style>';

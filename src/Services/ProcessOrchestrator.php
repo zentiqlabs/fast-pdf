@@ -42,7 +42,7 @@ class ProcessOrchestrator implements PdfEngineInterface
      */
     public function render(string $html, array $options = []): string
     {
-        $inputPath  = $this->writeTemp($html, 'html');
+        $inputPath  = $this->writeTemp($this->injectPageStyle($html, $options), 'html');
         $outputPath = $this->tempPath('pdf');
 
         try {
@@ -88,17 +88,6 @@ class ProcessOrchestrator implements PdfEngineInterface
      */
     private function buildCommand(string $inputPath, string $outputPath, array $options): array
     {
-        /** @var array{float, float} $dims */
-        $dims   = isset($options['dimensions']) && is_array($options['dimensions'])
-            ? $options['dimensions']
-            : [8.27, 11.69];
-        $width  = (float) $dims[0];
-        $height = (float) $dims[1];
-
-        if (! empty($options['landscape'])) {
-            [$width, $height] = [$height, $width];
-        }
-
         $command = [
             $this->binary,
             '--headless=new',
@@ -106,8 +95,6 @@ class ProcessOrchestrator implements PdfEngineInterface
             '--run-all-compositor-stages-before-draw',
             '--print-to-pdf-no-header',
             '--no-pdf-header-footer',
-            "--paper-width={$width}",
-            "--paper-height={$height}",
         ];
 
         // Security hardening: prevent the rendered page from reading arbitrary
@@ -120,21 +107,6 @@ class ProcessOrchestrator implements PdfEngineInterface
             $command[] = '--disable-web-security=false';
         }
 
-        if (isset($options['margins']) && is_array($options['margins'])) {
-            /** @var array{top: float, right: float, bottom: float, left: float} $m */
-            $m = $options['margins'];
-            $command[] = '--margin-top=' . (float) $m['top'];
-            $command[] = '--margin-right=' . (float) $m['right'];
-            $command[] = '--margin-bottom=' . (float) $m['bottom'];
-            $command[] = '--margin-left=' . (float) $m['left'];
-        }
-
-        $rawMedia = $options['emulate_media'] ?? '';
-        $media    = is_string($rawMedia) ? $rawMedia : '';
-        if ($media !== '') {
-            $command[] = "--emulate-media-type={$media}";
-        }
-
         foreach ($this->extraFlags as $flag) {
             $command[] = $flag;
         }
@@ -143,6 +115,60 @@ class ProcessOrchestrator implements PdfEngineInterface
         $command[] = 'file://' . $inputPath;
 
         return $command;
+    }
+
+    /**
+     * Chromium's CLI print mode ignores paper size and margin flags, but it
+     * honours CSS @page. The rule is inserted at the start of <head> so any
+     * @page rule in the caller's own template still takes precedence.
+     *
+     * @param array<string, mixed> $options
+     */
+    private function injectPageStyle(string $html, array $options): string
+    {
+        $dims = isset($options['dimensions']) && is_array($options['dimensions'])
+            ? $options['dimensions']
+            : [8.27, 11.69];
+
+        $width  = (float) ($dims[0] ?? 8.27);
+        $height = (float) ($dims[1] ?? 11.69);
+
+        if (! empty($options['landscape'])) {
+            [$width, $height] = [$height, $width];
+        }
+
+        $css = '@page{size:' . $this->inches($width) . ' ' . $this->inches($height);
+
+        if (isset($options['margins']) && is_array($options['margins'])) {
+            $m    = $options['margins'];
+            $css .= ';margin:' . $this->inches((float) ($m['top'] ?? 0))
+                . ' ' . $this->inches((float) ($m['right'] ?? 0))
+                . ' ' . $this->inches((float) ($m['bottom'] ?? 0))
+                . ' ' . $this->inches((float) ($m['left'] ?? 0));
+        }
+
+        $style = '<style>' . $css . ';}</style>';
+
+        if (preg_match('/<head(\s[^>]*)?>/i', $html) === 1) {
+            return (string) preg_replace('/(<head(\s[^>]*)?>)/i', '$1' . $style, $html, 1);
+        }
+
+        if (preg_match('/<body[\s>]/i', $html) === 1) {
+            return (string) preg_replace('/(<body[\s>])/i', '<head>' . $style . '</head>$1', $html, 1);
+        }
+
+        if (preg_match('/<html(\s[^>]*)?>/i', $html) === 1) {
+            return (string) preg_replace('/(<html(\s[^>]*)?>)/i', '$1<head>' . $style . '</head>', $html, 1);
+        }
+
+        return $style . $html;
+    }
+
+    private function inches(float $value): string
+    {
+        $formatted = rtrim(rtrim(sprintf('%.4F', $value), '0'), '.');
+
+        return ($formatted === '' ? '0' : $formatted) . 'in';
     }
 
     private function discoverBinary(): string

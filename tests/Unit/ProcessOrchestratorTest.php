@@ -139,23 +139,94 @@ it('command ends with the file:// input path', function (): void {
     expect(end($command))->toBe('file:///tmp/input.html');
 });
 
-it('landscape flag swaps paper width and height', function (): void {
-    $o = makeOrchestrator(binaryOverride: '/usr/bin/chromium');
+it('does not emit paper, margin or media flags that Chromium ignores', function (): void {
+    $o       = makeOrchestrator(binaryOverride: '/usr/bin/chromium');
+    $command = inspectCommand($o, [
+        'dimensions'    => [8.27, 11.69],
+        'landscape'     => true,
+        'margins'       => ['top' => 1.0, 'right' => 1.0, 'bottom' => 1.0, 'left' => 1.0],
+        'emulate_media' => 'print',
+    ]);
 
-    $portrait  = inspectCommand($o, ['dimensions' => [8.27, 11.69], 'landscape' => false]);
-    $landscape = inspectCommand($o, ['dimensions' => [8.27, 11.69], 'landscape' => true]);
+    foreach ($command as $flag) {
+        expect($flag)
+            ->not->toStartWith('--paper-')
+            ->not->toStartWith('--margin-')
+            ->not->toStartWith('--emulate-media-type');
+    }
+});
 
-    $extractDimension = static function (array $cmd, string $prefix): float {
-        foreach ($cmd as $flag) {
-            if (str_starts_with($flag, $prefix)) {
-                return (float) substr($flag, strlen($prefix));
-            }
-        }
-        return 0.0;
-    };
+// ------------------------------------------------------------------
+// Page style injection (paper size, orientation, margins via @page)
+// ------------------------------------------------------------------
 
-    expect($extractDimension($portrait, '--paper-width='))->toBe(8.27)
-        ->and($extractDimension($landscape, '--paper-width='))->toBe(11.69);
+/**
+ * @param  array<string, mixed> $options
+ */
+function injectPageStyle(string $html, array $options = []): string
+{
+    $o      = makeOrchestrator(binaryOverride: '/usr/bin/chromium');
+    $method = new ReflectionMethod(ProcessOrchestrator::class, 'injectPageStyle');
+
+    return $method->invoke($o, $html, $options);
+}
+
+it('writes portrait dimensions and margins into an @page rule', function (): void {
+    $out = injectPageStyle('<html><head></head><body></body></html>', [
+        'dimensions' => [8.27, 11.69],
+        'landscape'  => false,
+        'margins'    => ['top' => 0.3937, 'right' => 0.5, 'bottom' => 0.3937, 'left' => 0.5],
+    ]);
+
+    expect($out)->toContain('@page{size:8.27in 11.69in;margin:0.3937in 0.5in 0.3937in 0.5in;}');
+});
+
+it('swaps width and height in the @page rule for landscape', function (): void {
+    $out = injectPageStyle('<html><head></head><body></body></html>', [
+        'dimensions' => [8.27, 11.69],
+        'landscape'  => true,
+    ]);
+
+    expect($out)->toContain('@page{size:11.69in 8.27in;}');
+});
+
+it('emits zero margins as 0in', function (): void {
+    $out = injectPageStyle('<html><head></head></html>', [
+        'dimensions' => [8.5, 11.0],
+        'margins'    => ['top' => 0, 'right' => 0, 'bottom' => 0, 'left' => 0],
+    ]);
+
+    expect($out)->toContain('size:8.5in 11in;margin:0in 0in 0in 0in');
+});
+
+it('inserts the style at the start of an existing head so author @page rules win', function (): void {
+    $out = injectPageStyle(
+        '<html><head><title>x</title><style>@page{size:A5}</style></head><body></body></html>',
+        ['dimensions' => [8.27, 11.69]],
+    );
+
+    expect(strpos($out, '@page{size:8.27in'))->toBeLessThan(strpos($out, '@page{size:A5}'));
+});
+
+it('does not mistake a header element for a head tag', function (): void {
+    $out = injectPageStyle('<body><header>Hi</header></body>', ['dimensions' => [8.27, 11.69]]);
+
+    expect($out)->toStartWith('<head><style>')
+        ->and($out)->toContain('<body><header>Hi</header>');
+});
+
+it('wraps a style in a head when only a body exists', function (): void {
+    $out = injectPageStyle('<body class="x">Hi</body>', ['dimensions' => [8.27, 11.69]]);
+
+    expect($out)->toStartWith('<head><style>@page{')
+        ->and($out)->toContain('</head><body class="x">Hi</body>');
+});
+
+it('prepends the style to a bare fragment', function (): void {
+    $out = injectPageStyle('<h1>Hi</h1>', ['dimensions' => [8.27, 11.69]]);
+
+    expect($out)->toStartWith('<style>@page{')
+        ->and($out)->toEndWith('<h1>Hi</h1>');
 });
 
 it('extra flags are appended to the command', function (): void {

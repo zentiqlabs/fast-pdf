@@ -86,6 +86,10 @@ return [
     |--------------------------------------------------------------------------
     | CSS Media Emulation
     |--------------------------------------------------------------------------
+    |
+    | Chromium's command-line print mode always applies print media rules, so
+    | 'screen' currently has no effect.
+    |
     */
     'emulate_media' => getenv('FAST_PDF_MEDIA') ?: 'print',
 
@@ -108,16 +112,12 @@ return [
     | Allow Local File Access
     |--------------------------------------------------------------------------
     |
-    | When false (default) Chromium is launched with --disable-local-file-access
-    | to prevent a malicious HTML payload from reading arbitrary files off the
-    | server's filesystem via constructs such as:
-    |
-    |   <iframe src="file:///etc/passwd">
-    |
-    | Set to true ONLY when you are rendering trusted, internally-generated HTML
-    | that intentionally loads local disk assets (e.g. embedded fonts or images
-    | referenced with file:// URIs). Never enable this when rendering any
-    | user-supplied or externally sourced HTML.
+    | Reserved. Chromium's command-line print mode has no switch that restricts
+    | file:// access, so this option does not currently change how Chromium is
+    | launched. Treat every render as able to read files that the Chromium
+    | process can read, and never render user-supplied or externally sourced
+    | HTML without sanitizing it first. Enforced blocking is planned for a
+    | future release.
     |
     */
     'allow_local_file_access' => (bool) (getenv('FAST_PDF_ALLOW_LOCAL_FILE_ACCESS') ?: false),

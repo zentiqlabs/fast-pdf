@@ -18,11 +18,10 @@ class ProcessOrchestrator implements PdfEngineInterface
      * @param  array<int, string> $discoveryPaths
      * @param  array<int, string> $extraFlags       Caller-supplied flags appended verbatim
      *                                               (e.g. --no-sandbox for container environments).
-     * @param  bool               $allowLocalFileAccess  When false (default) the hardened flag set
-     *                                               prevents the rendered page from accessing
-     *                                               file:// URIs other than the document itself.
-     *                                               Set to true only when you intentionally
-     *                                               render templates that load local disk assets.
+     * @param  bool               $allowLocalFileAccess  Reserved. Chromium's command-line mode has no
+     *                                               switch that restricts file:// access, so this
+     *                                               value is stored and reported but does not change
+     *                                               the command. Never render untrusted HTML.
      */
     public function __construct(
         private readonly array $discoveryPaths,
@@ -96,16 +95,6 @@ class ProcessOrchestrator implements PdfEngineInterface
             '--print-to-pdf-no-header',
             '--no-pdf-header-footer',
         ];
-
-        // Security hardening: prevent the rendered page from reading arbitrary
-        // local filesystem paths (e.g. <iframe src="file:///etc/passwd">).
-        // These flags are emitted unconditionally unless the caller has
-        // explicitly opted in via allowLocalFileAccess = true.
-        if (! $this->allowLocalFileAccess) {
-            $command[] = '--disable-local-file-access';
-            $command[] = '--allow-file-access-from-files=false';
-            $command[] = '--disable-web-security=false';
-        }
 
         foreach ($this->extraFlags as $flag) {
             $command[] = $flag;

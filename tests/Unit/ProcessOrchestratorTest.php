@@ -79,39 +79,20 @@ it('treats an empty-string binaryOverride as absent', function (): void {
 });
 
 // ------------------------------------------------------------------
-// Security: local file access hardening (default-off)
+// Security switches that Chromium treats as active by presence
 // ------------------------------------------------------------------
 
-it('includes --disable-local-file-access by default', function (): void {
-    $o       = makeOrchestrator(binaryOverride: '/usr/bin/chromium');
+it('never emits file-access or web-security switches', function (bool $allow): void {
+    $o       = makeOrchestrator(binaryOverride: '/usr/bin/chromium', allowLocalFileAccess: $allow);
     $command = inspectCommand($o);
 
-    expect($command)->toContain('--disable-local-file-access');
-});
-
-it('includes --allow-file-access-from-files=false by default', function (): void {
-    $o       = makeOrchestrator(binaryOverride: '/usr/bin/chromium');
-    $command = inspectCommand($o);
-
-    expect($command)->toContain('--allow-file-access-from-files=false');
-});
-
-it('includes --disable-web-security=false by default', function (): void {
-    $o       = makeOrchestrator(binaryOverride: '/usr/bin/chromium');
-    $command = inspectCommand($o);
-
-    expect($command)->toContain('--disable-web-security=false');
-});
-
-it('omits all three hardening flags when allowLocalFileAccess is true', function (): void {
-    $o       = makeOrchestrator(binaryOverride: '/usr/bin/chromium', allowLocalFileAccess: true);
-    $command = inspectCommand($o);
-
-    expect($command)
-        ->not->toContain('--disable-local-file-access')
-        ->not->toContain('--allow-file-access-from-files=false')
-        ->not->toContain('--disable-web-security=false');
-});
+    foreach ($command as $flag) {
+        expect($flag)
+            ->not->toStartWith('--disable-local-file-access')
+            ->not->toStartWith('--allow-file-access-from-files')
+            ->not->toStartWith('--disable-web-security');
+    }
+})->with([false, true]);
 
 it('isLocalFileAccessAllowed() reflects the constructor argument', function (): void {
     $locked = makeOrchestrator(binaryOverride: '/usr/bin/chromium', allowLocalFileAccess: false);

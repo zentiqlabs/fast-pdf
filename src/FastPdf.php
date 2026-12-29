@@ -30,10 +30,10 @@ use ZentiqLabs\FastPdf\Testing\FakePdfEngine;
  *       ->download('invoice.pdf');
  *
  * Security notes:
- *   - By default Chromium is launched with --disable-local-file-access so that
- *     user-supplied HTML cannot read arbitrary files from the server's filesystem.
- *   - Set 'allow_local_file_access' => true only when you own and trust every
- *     byte of the HTML being rendered.
+ *   - Chromium's command-line mode cannot restrict file:// access, so a rendered
+ *     document can read any file the Chromium process can read. Render only HTML
+ *     you trust or have sanitized.
+ *   - 'allow_local_file_access' is reserved and currently has no effect.
  *   - Set 'containerized' => true when running inside Docker / Alpine to add
  *     the sandbox-bypass flags required by unprivileged Linux containers.
  *     Never set this on bare-metal or VM deployments.

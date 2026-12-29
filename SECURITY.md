@@ -31,15 +31,11 @@ You will receive an acknowledgement within **48 hours** and a resolution timelin
 
 ### How the package isolates Chromium
 
-`fast-pdf` renders HTML by invoking a local headless Chromium binary through OS process pipes. Chromium runs as a **child process** of the PHP web worker with the following hardened defaults:
+`fast-pdf` renders HTML by launching a local headless Chromium binary as a **child process** of the PHP worker. The HTML is written to a temporary file, Chromium prints it to a second temporary file, and both are deleted afterwards.
 
-| Flag | Purpose |
-|------|---------|
-| `--disable-local-file-access` | Prevents the rendered page from reading arbitrary `file://` paths on the server (e.g. via `<iframe src="file:///etc/passwd">`) |
-| `--allow-file-access-from-files=false` | Disallows cross-origin `file://` requests originating from the document itself |
-| `--disable-web-security=false` | Ensures same-origin policy remains enforced |
+Chromium's command-line print mode has no switch that restricts `file://` access, and the package does not currently block it. A rendered document can read any file the Chromium process can read, for example through `<iframe src="file:///etc/passwd">`. **Only render HTML that you trust or have sanitized**, and run Chromium under a low-privilege account (see below).
 
-These flags are **on by default** and can only be relaxed by explicitly setting `allow_local_file_access => true` in the configuration — a deliberate opt-in that should never be applied when rendering user-supplied HTML.
+Versions 1.0.0 to 1.1.2 passed `--disable-local-file-access`, `--allow-file-access-from-files=false` and `--disable-web-security=false` to Chromium. These switches do not provide the protection their names suggest. Chromium decides whether a switch is active by its presence, not its value, so the `=false` forms are not a reliable way to keep a protection on. They were removed in 1.1.3. If you relied on them, rely on the measures below instead.
 
 ---
 
@@ -68,26 +64,19 @@ $pdf->fromHtml($safeHtml)->save('/var/output/doc.pdf');
 
 For richer HTML, use a purpose-built HTML sanitizer library rather than relying on `strip_tags`.
 
-### 3. Never enable `allow_local_file_access` for user-supplied content
+### 3. Do not rely on `allow_local_file_access`
 
-The `allow_local_file_access` configuration key exists to support trusted internal use cases (e.g. rendering templates that embed local fonts). It **must not** be enabled when:
-
-- The HTML originates from a user, an API call, or any external system.
-- The HTML is assembled from user-controlled data without full sanitization.
+The `allow_local_file_access` configuration key is reserved and currently has no effect on how Chromium is launched. Keep secrets such as `.env` files and private keys unreadable by the account that runs Chromium, and never render HTML that comes from a user, an API call or any external system without sanitizing it.
 
 ### 4. Disable outbound network access for untrusted renders
 
-When rendering untrusted HTML, prevent Chromium from making outbound HTTP requests that could exfiltrate data or load remote payloads:
+Chromium command-line flags cannot reliably stop a rendered page from requesting remote URLs. When rendering untrusted HTML, block egress at the operating-system level instead:
 
-```php
-// In Docker: use network namespaces or iptables rules to block egress.
-// In config: add the flag to restrict network access at the OS level.
-$pdf = new FastPdf([
-    'chromium_flags' => ['--disable-dev-shm-usage', '--disable-background-networking'],
-]);
-```
+- In Docker, attach the renderer to a network with no outbound access or use `--network none` for a dedicated worker.
+- On a host, use firewall rules scoped to the rendering account.
+- Block access to cloud metadata endpoints such as `169.254.169.254`.
 
-For the strongest isolation, run the renderer in a network-namespace-isolated container with no internet egress.
+For the strongest isolation, run the renderer in a container with no internet egress, a read-only filesystem and a dedicated temporary directory.
 
 ### 5. Use the `containerized` flag correctly
 
@@ -118,4 +107,5 @@ $pdf = new FastPdf(['temp_dir' => '/var/run/fast-pdf-tmp']);
 
 | Version | Change |
 |---------|--------|
-| 1.0.0   | Initial release with `--disable-local-file-access` hardening enabled by default; `containerized` flag required to add sandbox-bypass flags |
+| 1.0.0   | Initial release; `containerized` flag required to add sandbox-bypass flags. Passed `--disable-local-file-access`, `--allow-file-access-from-files=false` and `--disable-web-security=false`, which did not provide the intended protection |
+| 1.1.3   | Removed the ineffective file-access and web-security switches; documentation now states that `file://` access is not restricted and that untrusted HTML must be sanitized |

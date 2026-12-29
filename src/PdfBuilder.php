@@ -144,6 +144,9 @@ final class PdfBuilder
 
     /**
      * Set the CSS media type Chromium should emulate ('print' or 'screen').
+     *
+     * Chromium's command-line print mode always applies print media rules, so
+     * 'screen' currently has no effect.
      */
     public function emulateMedia(string $media = 'print'): static
     {

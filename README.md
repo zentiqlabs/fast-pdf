@@ -143,7 +143,7 @@ All methods return `$this` and can be chained in any order.
 | `portrait()` | Portrait orientation |
 | `margins(float $t, float $r, float $b, float $l, string $unit = 'mm')` | Override margins. Unit: `mm`, `cm`, `in`, `px` |
 | `withTailwind()` | Inject standalone Tailwind CDN before rendering |
-| `emulateMedia(string $media = 'print')` | CSS media type: `'print'` or `'screen'` |
+| `emulateMedia(string $media = 'print')` | CSS media type. Currently always prints with print rules; `'screen'` has no effect |
 | `output(): string` | Render and return raw binary PDF bytes |
 | `save(string $path)` | Render and write to a file path |
 | `toInlineResponse(?string $filename = null): PdfResponse` | Return a `PdfResponse` for inline browser display (no `exit`) |

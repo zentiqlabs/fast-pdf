@@ -25,6 +25,10 @@ final class PdfBuilder
 
     private bool $useTailwind = false;
 
+    private string $headerHtml = '';
+
+    private string $footerHtml = '';
+
     private string $emulateMedia;
 
     /** @param array<string, mixed> $defaultConfig */
@@ -175,6 +179,47 @@ final class PdfBuilder
     }
 
     /**
+     * Repeat an HTML header on every page. Chromium draws it inside the top
+     * margin, needs an inline font-size, and does not load external assets.
+     * The spans with class pageNumber, totalPages, date and title are filled in.
+     */
+    public function headerHtml(string $html): static
+    {
+        $this->headerHtml = $html;
+
+        return $this;
+    }
+
+    /**
+     * Repeat an HTML footer on every page, inside the bottom margin.
+     * The same rules as headerHtml() apply.
+     */
+    public function footerHtml(string $html): static
+    {
+        $this->footerHtml = $html;
+
+        return $this;
+    }
+
+    /**
+     * Add a centered "Page 1 of 3" footer.
+     *
+     * @param string $format Use {page} and {total} as placeholders.
+     */
+    public function pageNumbers(string $format = 'Page {page} of {total}'): static
+    {
+        $text = str_replace(
+            ['{page}', '{total}'],
+            ['<span class="pageNumber"></span>', '<span class="totalPages"></span>'],
+            htmlspecialchars($format, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+        );
+
+        return $this->footerHtml(
+            '<div style="width:100%;font-size:9px;text-align:center;color:#666;">' . $text . '</div>',
+        );
+    }
+
+    /**
      * Render and return a PdfResponse ready for inline browser display.
      * Does not emit headers or call exit — the caller controls the response lifecycle.
      */
@@ -263,6 +308,8 @@ final class PdfBuilder
             'landscape'     => $this->orientation->isLandscape(),
             'margins'       => $this->normalizeMargins(),
             'emulate_media' => $this->emulateMedia,
+            'header_html'   => $this->headerHtml,
+            'footer_html'   => $this->footerHtml,
         ];
     }
 

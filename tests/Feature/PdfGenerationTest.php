@@ -252,14 +252,14 @@ it('assertRendered() throws LogicException when not in fake mode', function (): 
 });
 
 it('FastPdf::fake() fromFile() also records the render call', function (): void {
-    $template = tempnam(sys_get_temp_dir(), 'fpdf_') . '.php';
+    $template = (string) tempnam(sys_get_temp_dir(), 'fpdf_');
     file_put_contents($template, '<p><?= $name ?></p>');
 
     $pdf = FastPdf::fake();
     $pdf->fromFile($template, ['name' => 'Zentiq'])->output();
 
-    $pdf->assertRendered();
-    $pdf->assertRenderedHtmlContains('Zentiq');
+    expect($pdf->renderedCalls())->toHaveCount(1)
+        ->and($pdf->renderedCalls()[0]['html'])->toBe('<p>Zentiq</p>');
 
     unlink($template);
 });

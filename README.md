@@ -143,6 +143,9 @@ All methods return `$this` and can be chained in any order.
 | `portrait()` | Portrait orientation |
 | `margins(float $t, float $r, float $b, float $l, string $unit = 'mm')` | Override margins. Unit: `mm`, `cm`, `in`, `px` |
 | `withTailwind()` | Inject standalone Tailwind CDN before rendering |
+| `headerHtml(string $html)` | Repeat an HTML header on every page |
+| `footerHtml(string $html)` | Repeat an HTML footer on every page |
+| `pageNumbers(string $format = 'Page {page} of {total}')` | Add a centered page number footer |
 | `emulateMedia(string $media = 'print')` | CSS media type. Currently always prints with print rules; `'screen'` has no effect |
 | `output(): string` | Render and return raw binary PDF bytes |
 | `save(string $path)` | Render and write to a file path |
@@ -401,6 +404,26 @@ $engine = new FakePdfEngine();
 $engine->returns('%PDF-1.5 custom');
 $pdf = new FastPdf([], $engine);
 ```
+
+## Headers, Footers and Page Numbers
+
+```php
+$pdf->fromHtml($html)
+    ->pageNumbers()
+    ->save('/tmp/report.pdf');
+```
+
+No extra packages, PHP extensions or configuration are needed. Use your own wording with `pageNumbers('{page} / {total}')`, or write the templates yourself:
+
+```php
+$pdf->fromHtml($html)
+    ->margins(20, 15, 20, 15)
+    ->headerHtml('<div style="font-size:9px;width:100%;text-align:right;padding-right:15mm;">Acme Ltd</div>')
+    ->footerHtml('<div style="font-size:9px;width:100%;text-align:center;"><span class="pageNumber"></span></div>')
+    ->save('/tmp/report.pdf');
+```
+
+Chromium draws headers and footers inside the page margins, so keep the top and bottom margins at 10 mm or more. Templates need an inline `font-size`, do not load external stylesheets or images, and are not escaped for you. `pageNumber`, `totalPages`, `date` and `title` are the available classes. `pageNumbers()` and `footerHtml()` set the same footer, so the last call wins.
 
 ## Docker & Alpine Linux
 

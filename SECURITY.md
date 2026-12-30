@@ -37,6 +37,8 @@ Chromium's command-line print mode has no switch that restricts `file://` access
 
 Versions 1.0.0 to 1.1.2 passed `--disable-local-file-access`, `--allow-file-access-from-files=false` and `--disable-web-security=false` to Chromium. These switches do not provide the protection their names suggest. Chromium decides whether a switch is active by its presence, not its value, so the `=false` forms are not a reliable way to keep a protection on. They were removed in 1.1.3. If you relied on them, rely on the measures below instead.
 
+When a header, footer or page numbers are requested, Chromium is driven over the DevTools Protocol. It listens on a random port bound to `127.0.0.1` for the duration of that render. The port has no authentication, so another local user on a shared host could connect to it during that window. On shared hosts, run renders inside a container or an isolated network namespace.
+
 ---
 
 ## Production Security Recommendations

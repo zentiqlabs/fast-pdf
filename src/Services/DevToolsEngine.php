@@ -56,8 +56,6 @@ final class DevToolsEngine implements PdfEngineInterface
             $this->extraFlags,
             ['about:blank'],
         ), timeout: null);
-        $process->disableOutput();
-
         $socket = null;
 
         try {
@@ -126,13 +124,21 @@ final class DevToolsEngine implements PdfEngineInterface
             }
 
             if (! $process->isRunning()) {
-                throw $this->failure('Chromium exited before DevTools was ready.');
+                throw $this->failure('Chromium exited before DevTools was ready. ' . $this->errorTail($process));
             }
 
             usleep(20_000);
         }
 
-        throw PdfGenerationFailedException::timeout($this->timeout);
+        throw $this->failure(
+            "Chromium DevTools was not ready within {$this->timeout} seconds. Snap builds of Chromium use a "
+            . 'private /tmp and need temp_dir set to a folder in your home directory. ' . $this->errorTail($process),
+        );
+    }
+
+    private function errorTail(Process $process): string
+    {
+        return trim(substr($process->getErrorOutput(), -1000));
     }
 
     /**
